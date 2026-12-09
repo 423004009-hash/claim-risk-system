@@ -254,12 +254,17 @@
             <div class="field">
               <label for="{{ f.col }}">{{ f.label }}</label>
               <span class="hint">{{ f.hint }}</span>
+              {% if f.is_date %}
+              <input type="date" id="{{ f.col }}" name="{{ f.col }}"
+                     min="{{ f.date_min }}" max="{{ f.date_max }}" value="{{ values.get(f.col, '') }}">
+              {% else %}
               {% set current_val = values.get(f.col, f.default) %}
               <select id="{{ f.col }}" name="{{ f.col }}">
                 {% for opt in f.options %}
                 <option value="{{ opt.value }}" {% if current_val == opt.value %}selected{% endif %}>{{ opt.text }}</option>
                 {% endfor %}
               </select>
+              {% endif %}
             </div>
             {% endfor %}
           </div>
