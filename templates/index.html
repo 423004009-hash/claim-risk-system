@@ -7,12 +7,12 @@
     {% endfor %}
   </select>
   {% elif f.money %}
-  <input type="number" step="any" min="0" id="{{ f.col }}" name="{{ f.col }}" class="money"
+  <input type="number" inputmode="decimal" step="any" min="0" id="{{ f.col }}" name="{{ f.col }}" class="money"
          data-median="{{ f.money.median }}" data-min="{{ f.money.min }}" data-max="{{ f.money.max }}"
          value="{{ values.get(f.col, '') }}">
   <span class="hint conv" data-conv-for="{{ f.col }}"></span>
   {% else %}
-  <input type="number" step="{{ f.step }}" id="{{ f.col }}" name="{{ f.col }}"
+  <input type="number" inputmode="{{ 'decimal' if f.step != '1' else 'numeric' }}" step="{{ f.step }}" id="{{ f.col }}" name="{{ f.col }}"
          min="{{ f.min }}" max="{{ f.max }}"
          value="{{ values.get(f.col, f.default) }}">
   {% endif %}
@@ -21,7 +21,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Vehicle Insurance Claim Risk Classifier</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap');
@@ -56,8 +56,9 @@
 
     /* ===== Base ===== */
     * { box-sizing:border-box; }
-    html { -webkit-text-size-adjust:100%; scroll-behavior:smooth; }
-    body { margin:0; background:var(--bg); color:var(--ink); font:400 1rem/1.6 var(--sans); -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
+    [hidden] { display:none !important; }
+    html { -webkit-text-size-adjust:100%; text-size-adjust:100%; scroll-behavior:smooth; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:400 1rem/1.6 var(--sans); -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; overflow-x:hidden; }
     ::selection { background:var(--accent); color:#14213a; }
 
     /* ===== Header ===== */
@@ -72,14 +73,15 @@
     .top div { position:relative; }
     .top div::before { content:""; display:block; width:58px; height:58px; margin-bottom:clamp(16px,3vw,24px); border-radius:16px;
       background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffc233' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.5 4.5 5.5v5.7c0 4.6 3.1 8.2 7.5 9.8 4.4-1.6 7.5-5.2 7.5-9.8V5.5z'/%3E%3Cpath d='m8.6 12 2.6 2.6 4.4-5'/%3E%3C/svg%3E") center/32px no-repeat,rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.22); }
-    h1 { margin:0; max-width:19ch; color:#fff; font-family:var(--serif); font-weight:700; font-size:clamp(1.85rem,5vw,3.1rem); line-height:1.1; letter-spacing:-.015em; text-wrap:balance; }
+    h1 { margin:0; max-width:19ch; color:#fff; font-family:var(--serif); font-weight:700; font-size:clamp(1.85rem,5vw,3.1rem); line-height:1.1; letter-spacing:-.015em; text-wrap:balance; overflow-wrap:break-word; }
     .top p { margin:clamp(12px,2vw,18px) 0 0; max-width:50ch; color:#eef5fc; font-size:clamp(1rem,2.2vw,1.15rem); line-height:1.55; }
 
-    main { position:relative; z-index:2; margin-top:-48px; padding:0 clamp(12px,4vw,24px) 56px; }
+    main { position:relative; z-index:2; margin-top:-48px; padding:0 clamp(12px,4vw,24px) 56px;
+      padding-bottom:max(56px,calc(env(safe-area-inset-bottom) + 24px)); }
     .notice { background:#fff6dc; border:1px solid #e6c667; color:#4a3500; border-radius:12px; padding:12px 16px; font-size:.95rem; margin-bottom:16px; }
 
     /* ===== Cards ===== */
-    form, .result { background:var(--card); border:1px solid var(--line); border-radius:18px; box-shadow:var(--shadow); padding:clamp(20px,4.5vw,40px); }
+    form, .result { background:var(--card); border:1px solid var(--line); border-radius:18px; box-shadow:var(--shadow); padding:clamp(16px,4.5vw,40px); }
     h2 { margin:0 0 8px; font-family:var(--serif); font-weight:700; font-size:clamp(1.35rem,3vw,1.65rem); line-height:1.25; letter-spacing:-.005em; }
     h2::before { content:""; display:block; width:36px; height:4px; border-radius:2px; background:var(--accent); margin-bottom:12px; }
     form > .hint { margin:0; max-width:62ch; }
@@ -87,42 +89,51 @@
     .field { display:flex; flex-direction:column; min-width:0; }
     .wide { grid-column:1/-1; }
     label { font-weight:600; font-size:.97rem; line-height:1.35; color:var(--ink); }
-    .hint { display:block; flex:1; font-size:.9rem; line-height:1.45; color:var(--muted); margin:4px 0 10px; }
+    .hint { display:block; flex:1; font-size:.9rem; line-height:1.45; color:var(--muted); margin:4px 0 10px; overflow-wrap:anywhere; }
 
-    /* ===== Inputs ===== */
-    input, select { width:100%; min-height:48px; padding:10px 14px; border:1.5px solid var(--field-b); border-radius:10px; background-color:var(--field); color:var(--ink);
-      font:500 1rem/1.4 var(--sans); transition:border-color .15s,box-shadow .15s; }
-    input[type=number] { font-family:var(--mono); font-size:.97rem; font-weight:500; }
+    /* ===== Inputs (all types share one responsive base) ===== */
+    input, select { display:block; width:100%; max-width:100%; min-width:0; min-height:48px; margin:0; padding:10px 14px;
+      border:1.5px solid var(--field-b); border-radius:10px; background-color:var(--field); color:var(--ink);
+      font:500 1rem/1.4 var(--sans); /* 16px+ stops iOS from zooming on focus */
+      -webkit-appearance:none; appearance:none; transition:border-color .15s,box-shadow .15s; }
+    input[type=number] { font-family:var(--mono); font-size:1rem; font-weight:500; -moz-appearance:textfield; appearance:textfield; }
+    input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+    input[type=date] { font-family:var(--mono); font-size:1rem; font-weight:500; text-align:left; line-height:1.4; }
+    /* iOS Safari collapses empty date inputs and centres their text; keep them the same size as the others */
+    input[type=date]::-webkit-date-and-time-value { text-align:left; min-height:1.4em; margin:0; }
+    input[type=date]::-webkit-datetime-edit { padding:0; }
+    input[type=date]::-webkit-calendar-picker-indicator { cursor:pointer; padding:6px; margin-right:-6px; }
     input::placeholder { color:var(--muted); opacity:.85; font-family:var(--sans); font-weight:400; }
-    select { -webkit-appearance:none; appearance:none; cursor:pointer; padding-right:46px; text-overflow:ellipsis;
+    select { cursor:pointer; padding-right:46px; text-overflow:ellipsis; white-space:nowrap; overflow:hidden;
       background-image:var(--chev); background-repeat:no-repeat; background-position:right 16px center; background-size:16px; }
-    select option { background:var(--card); color:var(--ink); }
+    select option { background:var(--card); color:var(--ink); white-space:normal; }
     input:hover, select:hover { border-color:var(--brand); }
     input:focus, select:focus { outline:3px solid var(--focus); outline-offset:2px; border-color:var(--brand); }
     :focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
+    .date-note { margin:8px 0 0; }
 
     .calc { margin-top:12px; padding:16px; border-radius:12px; background:var(--soft); border:1px dashed var(--field-b); }
     .calc .hint { margin:0 0 10px; }
     .calc-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
     .calc-row input { flex:1 1 150px; width:auto; min-width:0; }
     .calc-row > span:not(.calc-out) { font-weight:600; color:var(--muted); font-size:1.2rem; }
-    .calc-out, .conv { font-family:var(--mono); font-size:.86rem; font-weight:500; color:var(--link); }
+    .calc-out, .conv { font-family:var(--mono); font-size:.86rem; font-weight:500; color:var(--link); overflow-wrap:anywhere; }
     .calc-out { flex:1 1 100%; } .calc-out:not(:empty) { padding:8px 12px; border-radius:8px; background:var(--card); border:1px solid var(--line); }
 
-    details { margin-top:clamp(24px,4vw,32px); border:1px solid var(--line); border-radius:14px; background:var(--soft); padding:0 clamp(16px,3vw,24px); }
+    details { margin-top:clamp(24px,4vw,32px); border:1px solid var(--line); border-radius:14px; background:var(--soft); padding:0 clamp(12px,3vw,24px); }
     summary { cursor:pointer; list-style:none; display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:56px; font-family:var(--serif); font-weight:700; font-size:1.1rem; color:var(--ink); }
     summary::-webkit-details-marker { display:none; }
     summary::after { content:""; flex:none; width:10px; height:10px; margin-right:4px; border-right:2.5px solid var(--brand); border-bottom:2.5px solid var(--brand); transform:rotate(45deg) translateY(-2px); transition:transform .2s; }
     details[open] summary::after { transform:rotate(-135deg) translateY(-2px); }
     details[open] { padding-bottom:clamp(18px,3vw,26px); }
     details[open] summary { border-bottom:1px solid var(--line); margin-bottom:16px; }
-    .currency-bar { margin:8px 0 22px; max-width:400px; }
+    .currency-bar { margin:8px 0 22px; width:100%; max-width:400px; }
     #customBox { margin-top:14px; }
 
     /* ===== Buttons ===== */
     .actions { display:flex; gap:12px; margin-top:clamp(24px,4vw,32px); }
     button, a.reset { min-height:52px; padding:0 22px; border-radius:10px; font:600 1.05rem/1 var(--sans); display:flex; align-items:center; justify-content:center; transition:background .15s,border-color .15s,transform .1s; }
-    button { flex:2; border:2px solid var(--brand); background:var(--brand); color:var(--on-brand); cursor:pointer; }
+    button { flex:2; border:2px solid var(--brand); background:var(--brand); color:var(--on-brand); cursor:pointer; -webkit-appearance:none; appearance:none; }
     button::after { content:"\2192"; margin-left:10px; transition:transform .2s; }
     button:hover { background:var(--brand-h); border-color:var(--brand-h); } button:hover::after { transform:translateX(4px); }
     button:active { transform:translateY(1px); }
@@ -158,7 +169,7 @@
     dt { order:1; color:var(--muted); } dd { order:3; margin:0; font-weight:600; text-align:right; }
     .result ul { padding-left:20px; margin:8px 0 18px; font-size:.97rem; } .result li { margin:4px 0; }
     .result .small:last-child { margin-top:18px; padding:14px 16px; border-radius:10px; background:var(--soft); border:1px solid var(--line); }
-    footer { position:relative; max-width:62ch; margin:clamp(32px,5vw,48px) auto 0; padding-top:28px; text-align:center; font-size:.875rem; line-height:1.7; letter-spacing:.01em; text-wrap:balance; }
+    footer { position:relative; max-width:62ch; margin:clamp(32px,5vw,48px) auto 0; padding-top:28px; text-align:center; font-size:.875rem; line-height:1.7; letter-spacing:.01em; text-wrap:balance; overflow-wrap:anywhere; }
     footer::before { content:""; position:absolute; top:0; left:50%; width:min(160px,40%); height:1px; transform:translateX(-50%); background:linear-gradient(90deg,transparent,var(--field-b),transparent); }
     footer a { color:var(--link); font-weight:500; text-decoration:underline; text-decoration-thickness:1px; text-decoration-color:rgba(127,160,210,.55); text-underline-offset:4px; transition:text-decoration-color .15s; }
     footer a:hover { text-decoration-color:currentColor; text-decoration-thickness:2px; }
@@ -173,6 +184,14 @@
       dl div { flex-wrap:wrap; gap:2px 10px; } dl div::after { display:none; } dd { order:2; flex:1 1 100%; text-align:left; font-size:1rem; }
     }
     @media (max-width:480px) { .calc-row input { flex:1 1 100%; } .calc-row > span:not(.calc-out) { flex:1 1 100%; text-align:center; line-height:1; } }
+    @media (max-width:380px) {
+      main { padding-left:8px; padding-right:8px; }
+      form, .result { border-radius:14px; }
+      input, select { padding-left:12px; padding-right:12px; }
+      select { padding-right:40px; background-position:right 12px center; }
+      .calc { padding:12px; }
+    }
+    @media (hover:none) { input:hover, select:hover { border-color:var(--field-b); } }
     @media (prefers-reduced-motion:reduce) { * { transition:none !important; scroll-behavior:auto !important; } }
     @media (forced-colors:active) { .scale i { forced-color-adjust:none; } }
     @media print { .top { background:#fff; color:#000; padding:0 0 12px; } .top::before,.top div::before { display:none; } h1,.top p { color:#000; -webkit-text-fill-color:#000; } main { margin-top:0; } form,.result { box-shadow:none; } .actions { display:none; } }
@@ -201,9 +220,9 @@
           <div class="calc" data-cuts="{{ r_cuts|join(',') }}">
             <span class="hint" style="margin:0 0 4px;">Not sure? Calculate it: claims filed &divide; years the policy has run</span>
             <div class="calc-row">
-              <input type="number" min="0" step="1" id="calcClaims" placeholder="Claims filed (e.g. 1)" aria-label="Claims filed">
+              <input type="number" inputmode="numeric" min="0" step="1" id="calcClaims" placeholder="Claims filed (e.g. 1)" aria-label="Claims filed">
               <span>&divide;</span>
-              <input type="number" min="1" step="1" id="calcYears" placeholder="Years (e.g. 4)" aria-label="Years of the policy">
+              <input type="number" inputmode="numeric" min="1" step="1" id="calcYears" placeholder="Years (e.g. 4)" aria-label="Years of the policy">
               <span id="calcOut" class="calc-out"></span>
             </div>
           </div>
@@ -220,7 +239,7 @@
         {% endfor %}
       </div>
 
-      <details {% if errors or values.get('Value_vehicle') or values.get('Premium') %}open{% endif %}>
+      <details {% if errors or values.get('Value_vehicle') or values.get('Premium') or values.get('Date_last_renewal') %}open{% endif %}>
         <summary>Optional details</summary>
         <div class="details-body">
           <p class="hint">Only Last Renewal Date here can change the result. The model does not use the other optional fields, including car value, payment amount and currency.</p>
@@ -235,7 +254,7 @@
           </select>
           <div id="customBox">
             <label for="custom_rate">Units of your currency per 1 euro</label>
-            <input type="number" step="any" min="0" id="custom_rate" name="custom_rate" value="{{ values.get('custom_rate', '') }}">
+            <input type="number" inputmode="decimal" step="any" min="0" id="custom_rate" name="custom_rate" value="{{ values.get('custom_rate', '') }}">
           </div>
         </div>
         <div class="grid">
@@ -256,7 +275,8 @@
               <span class="hint">{{ f.hint }}</span>
               {% if f.is_date %}
               <input type="date" id="{{ f.col }}" name="{{ f.col }}"
-                     min="{{ f.date_min }}" max="{{ f.date_max }}" value="{{ values.get(f.col, '') }}">
+                     value="{{ values.get(f.col, '') }}" aria-describedby="{{ f.col }}_note">
+              <span class="hint date-note" id="{{ f.col }}_note">The model uses this date only in a limited way and it does not reflect how recent it is.</span>
               {% else %}
               {% set current_val = values.get(f.col, f.default) %}
               <select id="{{ f.col }}" name="{{ f.col }}">

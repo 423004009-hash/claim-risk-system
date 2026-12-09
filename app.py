@@ -163,18 +163,11 @@ def parse_date(text):
     return None
 
 
-def date_bounds(options):
-    """Earliest and latest training date, as YYYY-MM-DD."""
-    days = [d for d in (parse_date(o) for o in options) if d]
-    if not days:
-        return '', ''
-    return min(days).strftime('%Y-%m-%d'), max(days).strftime('%Y-%m-%d')
-
-
 def nearest_category(d, options):
     """Training dates are text such as '1/8/2017' or '25/04/2017' (zero-padding varies).
     Use an exact match if one exists; otherwise the neighbouring category in the
-    alphabetical order the model's encoder uses. `options` is sorted in metadata.json."""
+    alphabetical order the model's encoder uses. `options` is sorted in metadata.json.
+    Any date is accepted: it does not have to fall inside the training range."""
     variants = {f'{d.day}/{d.month}/{d.year}', f'{d.day:02d}/{d.month:02d}/{d.year}',
                 f'{d.day}/{d.month:02d}/{d.year}', f'{d.day:02d}/{d.month}/{d.year}'}
     for v in variants:
@@ -214,7 +207,7 @@ LABELS = {
 }
 
 HINTS = {
-    'Date_last_renewal': 'Pick the date of the most recent renewal, or leave it blank to use the default.',
+    'Date_last_renewal': 'Pick the date of the most recent renewal (any date is accepted), or leave it blank to use the default.',
     'Type_risk': 'What kind of vehicle is insured.',
     'Area': 'Where the policyholder lives.',
     'Payment': 'How often the premium is paid.',
@@ -274,15 +267,15 @@ def get_hint(col, is_numeric=False, info=None):
     if col in HINTS:
         return HINTS[col]
     if col in DATE_COLS:
-        return 'Simplified choice — keep Default unless you want a specific period.'
+        return 'Simplified choice \u2014 keep Default unless you want a specific period.'
     if col in NUMERIC_CHOICES:
         return 'Choose one.'
     if is_numeric and info is not None:
         med_str = format_num_value(col, info['median'])
         min_str = format_num_value(col, info['min'])
         max_str = format_num_value(col, info['max'])
-        return f"Default: {med_str} (Range: {min_str} – {max_str})"
-    return 'Optional — keep Default if unsure.'
+        return f"Default: {med_str} (Range: {min_str} \u2013 {max_str})"
+    return 'Optional \u2014 keep Default if unsure.'
 
 
 def build_friendly_options(col, options):
@@ -403,10 +396,11 @@ def read_inputs(form):
         # A date picked in the browser becomes a date text the model knows
         if col in DATE_COLS and value not in options_str:
             d = parse_date(value)
-            lo, hi = date_bounds(options_str)
-            if d is None or not (lo <= d.strftime('%Y-%m-%d') <= hi):
-                errors.append(f"Please pick a date between {lo} and {hi} for {get_label(col)}.")
+            if d is None:
+                errors.append(f"Please enter a valid date for {get_label(col)}.")
                 continue
+            # Any date is accepted; it is matched to the closest training date
+            # in the alphabetical order the model's encoder uses.
             value = nearest_category(d, options_str)
         if value not in options_str:
             errors.append(f"Please choose a valid option for {get_label(col)}.")
@@ -472,7 +466,6 @@ def build_field_lists():
     for col, options in meta['categorical'].items():
         if col not in ESSENTIAL_FIELDS and col in OPTIONAL_FIELDS:
             friendly_opts = build_friendly_options(col, options)
-            lo, hi = date_bounds([str(o) for o in options]) if col in DATE_COLS else ('', '')
             optional_categorical.append({
                 'col': col,
                 'label': get_label(col),
@@ -480,8 +473,6 @@ def build_field_lists():
                 'options': friendly_opts,
                 'default': friendly_opts[0]['value'] if friendly_opts else '',
                 'is_date': col in DATE_COLS,
-                'date_min': lo,
-                'date_max': hi,
             })
 
     optional_numeric.sort(key=lambda f: OPTIONAL_FIELDS.index(f['col']))
