@@ -1,6 +1,9 @@
+import bisect
 import json
 import math
 import os
+from datetime import datetime
+
 import joblib
 import pandas as pd
 from flask import Flask, render_template, request
@@ -149,6 +152,38 @@ DATE_COLS = {
     'Date_driving_licence',
 }
 
+
+def parse_date(text):
+    """Accept the browser's date value (YYYY-MM-DD) or the dataset's d/m/yyyy text."""
+    for fmt in ('%Y-%m-%d', '%d/%m/%Y'):
+        try:
+            return datetime.strptime(text, fmt)
+        except ValueError:
+            pass
+    return None
+
+
+def date_bounds(options):
+    """Earliest and latest training date, as YYYY-MM-DD."""
+    days = [d for d in (parse_date(o) for o in options) if d]
+    if not days:
+        return '', ''
+    return min(days).strftime('%Y-%m-%d'), max(days).strftime('%Y-%m-%d')
+
+
+def nearest_category(d, options):
+    """Training dates are text such as '1/8/2017' or '25/04/2017' (zero-padding varies).
+    Use an exact match if one exists; otherwise the neighbouring category in the
+    alphabetical order the model's encoder uses. `options` is sorted in metadata.json."""
+    variants = {f'{d.day}/{d.month}/{d.year}', f'{d.day:02d}/{d.month:02d}/{d.year}',
+                f'{d.day}/{d.month:02d}/{d.year}', f'{d.day:02d}/{d.month}/{d.year}'}
+    for v in variants:
+        if v in options:
+            return v
+    i = bisect.bisect_left(options, f'{d.day}/{d.month}/{d.year}')
+    return options[min(i, len(options) - 1)]
+
+
 LABELS = {
     'Year_matriculation': 'Car Year',
     'Value_vehicle': 'Estimated Car Value',
@@ -179,7 +214,7 @@ LABELS = {
 }
 
 HINTS = {
-    'Date_last_renewal': 'Choose from sample renewal dates (day/month/year).',
+    'Date_last_renewal': 'Pick the date of the most recent renewal, or leave it blank to use the default.',
     'Type_risk': 'What kind of vehicle is insured.',
     'Area': 'Where the policyholder lives.',
     'Payment': 'How often the premium is paid.',
@@ -365,6 +400,14 @@ def read_inputs(form):
         value = form.get(col, default_opt).strip()
         if value == '':
             value = default_opt
+        # A date picked in the browser becomes a date text the model knows
+        if col in DATE_COLS and value not in options_str:
+            d = parse_date(value)
+            lo, hi = date_bounds(options_str)
+            if d is None or not (lo <= d.strftime('%Y-%m-%d') <= hi):
+                errors.append(f"Please pick a date between {lo} and {hi} for {get_label(col)}.")
+                continue
+            value = nearest_category(d, options_str)
         if value not in options_str:
             errors.append(f"Please choose a valid option for {get_label(col)}.")
             continue
@@ -429,12 +472,16 @@ def build_field_lists():
     for col, options in meta['categorical'].items():
         if col not in ESSENTIAL_FIELDS and col in OPTIONAL_FIELDS:
             friendly_opts = build_friendly_options(col, options)
+            lo, hi = date_bounds([str(o) for o in options]) if col in DATE_COLS else ('', '')
             optional_categorical.append({
                 'col': col,
                 'label': get_label(col),
                 'hint': get_hint(col, is_numeric=False),
                 'options': friendly_opts,
                 'default': friendly_opts[0]['value'] if friendly_opts else '',
+                'is_date': col in DATE_COLS,
+                'date_min': lo,
+                'date_max': hi,
             })
 
     optional_numeric.sort(key=lambda f: OPTIONAL_FIELDS.index(f['col']))
