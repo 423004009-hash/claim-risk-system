@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claim Risk Portal</title>
+<style>body{font:16px system-ui;max-width:640px;margin:auto;padding:1rem}input,select,button{font:inherit;padding:.4rem;margin:.25rem 0;box-sizing:border-box}label{display:block}label input,label select{width:100%}section{border:1px solid #ccc;border-radius:8px;padding:1rem;margin:1rem 0}</style>
+{% if user %}<nav>{% if user.role=='staff' %}<a href="/review">Clients</a>{% else %}<a href="/profile">Profile</a> · <a href="/">Risk estimate</a>{% endif %}
+<form method="post" action="/logout" style="display:inline"><button>Log out</button></form></nav>{% endif %}
+{% for m in get_flashed_messages() %}<p><b>{{m}}</b></p>{% endfor %}
+{% if view in ('login','signup') %}
+<h2>{{'Log in' if view=='login' else 'Sign up'}}</h2><form method="post">
+<label>Email<input name="email" type="email" required></label><label>Password<input name="password" type="password" required></label><button>Continue</button></form>
+<a href="/{{'signup' if view=='login' else 'login'}}">{{'Create an account' if view=='login' else 'I have an account'}}</a>
+{% elif view=='profile' %}
+<h2>CL-{{'%04d'%user.id}} · {{'Old client' if history|length>1 else 'New client'}}</h2>
+<p>Status: <b>{{user.status}}</b> {{user.method or ''}} {{user.verified_at or ''}}<br>{{user.reason}}</p>
+<section><form method="post">
+{% for f,l,t in [('name','Full name (as on license)','text'),('birth','Birth date','date'),('address','Address','text'),('phone','Contact number','tel'),('license_no','License number','text'),('expiry','License expiry','date'),('plate','Plate number','text'),('vehicle_year','Vehicle year','number')] %}
+<label>{{l}}<input name="{{f}}" type="{{t}}" value="{{user[f] or ''}}" required></label>{% endfor %}
+<label>Vehicle type<select name="vehicle_type">{% for t in types %}<option {{'selected' if t==user.vehicle_type}}>{{t}}</option>{% endfor %}</select></label>
+<button>Save profile</button></form>
+{% if user.vehicle_type and user.vehicle_type not in model_types %}<p>The risk model was not trained on this vehicle type. Treat its estimate as unsupported.</p>{% endif %}</section>
+{% if not user.email_ok %}<section><form method="post" action="/otp"><button>Send email code</button></form>
+<form method="post" action="/otp"><input name="code" placeholder="6-digit code" required><button>Confirm</button></form></section>{% endif %}
+{% if user.status in ('Unverified','Retry') and user.tries<3 %}<section><form method="post" action="/verify" enctype="multipart/form-data">
+<label>Driver's license photo<input type="file" name="license" accept="image/*" required></label>
+<label>OR/CR photo<input type="file" name="orcr" accept="image/*" required></label><button>Verify automatically ({{3-user.tries}} left)</button></form></section>{% endif %}
+{% if user.status=='Rejected' or (user.status=='Retry' and user.tries>=3) %}<form method="post" action="/request-review"><button>Request manual review</button></form>{% endif %}
+<h3>Past estimates</h3>{% for a in history %}<div>{{a.made_at}}: {{a.level}} ({{'%.0f'%(a.probability*100)}}%)</div>{% else %}<p>None yet.</p>{% endfor %}
+{% else %}
+<h2>Clients</h2>{% for c in clients %}<section><b>CL-{{'%04d'%c.id}} {{c.name or c.email}}</b><br>{{c.status}} {{c.method or ''}} {{c.reviewer or ''}}<br>{{c.reason}}
+{% if c.status=='Pending' %}<br>Born {{c.birth}} · License {{c.license_no}}, expires {{c.expiry}} · Plate {{c.plate}}<br>
+<a href="/document/{{c.id}}/license">License</a> · <a href="/document/{{c.id}}/orcr">OR/CR</a>
+<form method="post"><input type="hidden" name="id" value="{{c.id}}"><button name="decision" value="approve">Approve</button> <button name="decision" value="reject">Reject</button></form>{% endif %}</section>{% endfor %}
+{% endif %}
